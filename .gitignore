@@ -1,0 +1,15 @@
+# Temporales de Office
+~$*.xlsx
+~$*.xlsm
+~$*.docx
+~$*.pptx
+*.tmp
+
+# Windows
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Respaldos locales
+*.bak
+/temporal/
