@@ -13,3 +13,15 @@ $RECYCLE.BIN/
 # Respaldos locales
 *.bak
 /temporal/
+
+# Fuentes de datos - no publicar (el repositorio es publico)
+# Los Excel de inventario se quedan solo en la maquina local.
+# Para versionar un archivo puntual a proposito: git add -f <archivo>
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+
+# El simulador lleva embebidos los datos financieros de los 15 sites.
+simulador-wsm.html
+escenarios-wms-*.json
