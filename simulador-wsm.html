@@ -1,0 +1,1248 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador WMS · Programa de implementación 8 meses</title>
+<style>
+:root{
+  color-scheme: light;
+  --plane:#f9f9f7; --surface:#fcfcfb; --surface-2:#f3f3ef;
+  --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10);
+  --good:#0ca30c; --warn:#fab219; --serious:#ec835a; --crit:#d03b3b;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --s5:#e87ba4; --s6:#008300; --s7:#4a3aa7; --s8:#e34948;
+  --accent:#2a78d6; --accent-soft:#cde2fb;
+  --shadow:0 1px 2px rgba(11,11,11,.04), 0 8px 24px rgba(11,11,11,.05);
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --plane:#0d0d0d; --surface:#1a1a19; --surface-2:#222220;
+    --ink:#fff; --ink-2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+    --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+    --accent:#3987e5; --accent-soft:#184f95;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --plane:#0d0d0d; --surface:#1a1a19; --surface-2:#222220;
+  --ink:#fff; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  --accent:#3987e5; --accent-soft:#184f95;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--plane); color:var(--ink);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1360px;margin:0 auto;padding:28px 22px 80px}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
+h1{font-size:26px}
+h2{font-size:17px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+p{margin:0 0 10px}
+a{color:var(--accent)}
+.sub{color:var(--ink-2);font-size:13.5px}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:var(--r);box-shadow:var(--shadow)}
+.pad{padding:18px 20px}
+section{margin-top:26px}
+.sec-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sec-head .n{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px;border:1px solid var(--ring);border-radius:99px;padding:1px 8px}
+
+/* ---------- header ---------- */
+header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;
+  padding-bottom:18px;border-bottom:1px solid var(--grid)}
+.brand{display:flex;flex-direction:column;gap:5px}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--surface);
+  border:1px solid var(--ring);border-radius:8px;padding:6px 10px}
+button{cursor:pointer;transition:background .12s,border-color .12s}
+button:hover{background:var(--surface-2)}
+button.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button.ghost{background:transparent}
+button.sm{padding:3px 8px;font-size:12.5px}
+input[type=number]{width:64px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- kpis ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px;margin-top:18px}
+.kpi{background:var(--surface);border:1px solid var(--ring);border-radius:var(--r);padding:14px 15px;box-shadow:var(--shadow)}
+.kpi .lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.kpi .val{font-size:25px;font-weight:600;letter-spacing:-.02em;margin-top:5px;line-height:1.1}
+.kpi .val small{font-size:13px;font-weight:500;color:var(--ink-2)}
+.kpi .foot{font-size:12px;color:var(--ink-2);margin-top:3px}
+.ok{color:var(--good)} .bad{color:var(--crit)} .wa{color:var(--serious)}
+
+/* ---------- pills / badges ---------- */
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:99px;
+  border:1px solid var(--ring);background:var(--surface-2);color:var(--ink-2)}
+.pill.on{background:var(--accent);color:#fff;border-color:transparent}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--grid);margin-bottom:14px;overflow-x:auto}
+.tab{padding:8px 13px;border:0;background:transparent;border-bottom:2px solid transparent;border-radius:0;
+  color:var(--ink-2);font-weight:500;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* ---------- tables ---------- */
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;
+  text-align:right;position:sticky;top:0;background:var(--surface);z-index:2}
+th:first-child,td:first-child{text-align:left}
+td.num,th.num{font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--surface-2)}
+tfoot td{font-weight:600;border-top:2px solid var(--axis);border-bottom:0;background:var(--surface-2)}
+.scroll{overflow-x:auto;overflow-y:auto;max-height:560px;border:1px solid var(--ring);border-radius:var(--r);background:var(--surface)}
+.bar-cell{position:relative}
+.bar-cell .b{position:absolute;left:0;top:50%;transform:translateY(-50%);height:60%;border-radius:0 4px 4px 0;opacity:.16;background:var(--accent)}
+.bar-cell span{position:relative}
+
+/* ---------- gantt ---------- */
+.gantt{--track:100%}
+.g-row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;padding:2px 0}
+.g-lab{font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-lab b{color:var(--ink);font-weight:600}
+.g-track{position:relative;height:20px;border-radius:5px;background:var(--surface-2)}
+.g-track.months{background-image:repeating-linear-gradient(to right,var(--grid) 0 1px,transparent 1px var(--mstep))}
+.g-bar{position:absolute;top:2px;height:16px;border-radius:3px;cursor:default}
+.g-bar+.g-bar{box-shadow:-2px 0 0 var(--surface)}
+.g-axis{display:grid;grid-template-columns:150px 1fr;gap:10px;margin-top:6px}
+.g-axis .ticks{position:relative;height:16px}
+.g-axis .ticks span{position:absolute;font-size:11px;color:var(--muted);transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 14px}
+.legend .it{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+.milestone{position:absolute;top:-3px;width:2px;height:26px;background:var(--ink);opacity:.55}
+
+/* ---------- load chart ---------- */
+.load{position:relative;height:150px;border-bottom:1px solid var(--axis);margin-top:8px}
+.load .col{position:absolute;bottom:0;background:var(--accent);border-radius:3px 3px 0 0;opacity:.85}
+.load .cap{position:absolute;left:0;right:0;border-top:2px dashed var(--crit);opacity:.8}
+.load .caplbl{position:absolute;right:0;font-size:11px;color:var(--crit);background:var(--surface);padding:0 4px}
+
+/* ---------- misc ---------- */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.note{font-size:12.5px;color:var(--ink-2);background:var(--surface-2);border-left:3px solid var(--axis);
+  padding:9px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.note.warn{border-left-color:var(--warn)}
+.note.crit{border-left-color:var(--crit)}
+.note.good{border-left-color:var(--good)}
+.ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.ctl label{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--ink-2)}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--ring);color:var(--ink-2)}
+.tag.int{background:rgba(42,120,214,.10)}
+.tag.ext{background:rgba(235,104,52,.12)}
+.tag.fij{background:rgba(137,135,129,.14)}
+.tag.flex{background:rgba(27,175,122,.13)}
+.hint{font-size:12px;color:var(--muted)}
+.tt{position:fixed;pointer-events:none;z-index:99;background:var(--ink);color:var(--plane);
+  font-size:12px;padding:7px 10px;border-radius:7px;box-shadow:0 6px 20px rgba(0,0,0,.28);opacity:0;transition:opacity .1s;max-width:280px}
+.tt.on{opacity:1}
+.tt b{color:var(--plane)}
+.saved{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+.saved .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 9px;
+  border:1px solid var(--ring);border-radius:8px;font-size:12.5px;background:var(--surface)}
+.saved .row .meta{color:var(--muted);font-size:11.5px}
+ul.tight{margin:6px 0;padding-left:18px} ul.tight li{margin:3px 0}
+.print-hint{font-size:11.5px;color:var(--muted);margin-top:6px}
+@media print{ .tools,.no-print{display:none!important} body{background:#fff} .scroll{max-height:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <div class="eyebrow">RADEC · Programa WMS</div>
+    <h1>Simulador de programa de implementación</h1>
+    <div class="sub">15 sites · México y Colombia · objetivo <b>8 meses al menor costo</b> · fuente: <code>wms-scenarios-s5.xlsx</code></div>
+  </div>
+  <div class="tools">
+    <button class="ghost sm" id="btnTheme">◐ Tema</button>
+    <button class="ghost sm" onclick="window.print()">Imprimir / PDF</button>
+  </div>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<!-- ============ CONTROLES DE ESCENARIO ============ -->
+<section class="card pad no-print">
+  <div class="sec-head"><h2>Escenario</h2><span class="n" id="scenTag">—</span></div>
+  <div class="ctl" style="margin-bottom:12px">
+    <label>Preset
+      <select id="preset">
+        <option value="actual">Escenario Actual (plantilla del archivo)</option>
+        <option value="esc1">Escenario 1 (archivo · 5 por fila)</option>
+        <option value="opt" selected>Óptimo 8 meses (menor costo)</option>
+      </select>
+    </label>
+    <label>Horizonte
+      <input type="number" id="horiz" value="34" min="10" max="80" step="1"> sem
+      <span class="hint">= 8 meses (4.345 sem/mes)</span>
+    </label>
+    <label>Tipo de cambio
+      <input type="number" id="fx" value="18" min="1" max="60" step="0.25"> MXN/USD
+      <span class="hint">supuesto editable</span>
+    </label>
+    <label>Sites en madurez A por cluster
+      <input type="number" id="matA" value="1" min="0" max="7" step="1">
+    </label>
+    <label>Secuencia
+      <select id="seq">
+        <option value="auto" selected>Automática (mejor costo)</option>
+        <option value="ben">Mayor beneficio/mes primero</option>
+        <option value="benAsc">Menor beneficio/mes primero</option>
+        <option value="cluster">Por cluster (1→4)</option>
+        <option value="clusterD">Por cluster (4→1)</option>
+        <option value="short">Sites más cortos primero</option>
+        <option value="long">Sites más largos primero</option>
+        <option value="capex">Menor CAPEX primero</option>
+        <option value="rr">Alternando clusters</option>
+      </select>
+    </label>
+    <label>Objetivo
+      <select id="obj">
+        <option value="costo" selected>Menor costo total</option>
+        <option value="neto">Mejor resultado neto</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="dupFTE" checked> Duplicados de Hypercare = FTE reales (3 Trainers / 2 Functional Lead)</label>
+    <label><input type="checkbox" id="capexOpt" checked> Elegir opción más barata de etiquetado y WiFi</label>
+  </div>
+  <div class="ctl">
+    <button class="primary" id="btnOpt">⚡ Optimizar plantilla al menor costo</button>
+    <button id="btnRecalc">Recalcular</button>
+    <button id="btnReset">Restablecer</button>
+    <span style="flex:1"></span>
+    <input type="text" id="scenName" placeholder="Nombre del escenario" style="width:200px">
+    <button id="btnSave">💾 Guardar escenario</button>
+    <button id="btnExport">Exportar JSON</button>
+    <button id="btnImport">Importar JSON</button>
+    <input type="file" id="fileImp" accept="application/json" style="display:none">
+  </div>
+  <div id="savedBox" style="margin-top:14px"></div>
+</section>
+
+<!-- ============ TABLEROS ============ -->
+<section>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-t="t1" aria-selected="true">1 · Plan general</button>
+    <button class="tab" role="tab" data-t="t2" aria-selected="false">2 · Plan por site</button>
+    <button class="tab" role="tab" data-t="t3" aria-selected="false">3 · Recursos (editable)</button>
+    <button class="tab" role="tab" data-t="t4" aria-selected="false">4 · Costos</button>
+    <button class="tab" role="tab" data-t="t5" aria-selected="false">5 · Comparar escenarios</button>
+    <button class="tab" role="tab" data-t="t6" aria-selected="false">6 · Datos y anomalías</button>
+  </div>
+
+  <div id="t1" class="pane"></div>
+  <div id="t2" class="pane" hidden></div>
+  <div id="t3" class="pane" hidden></div>
+  <div id="t4" class="pane" hidden></div>
+  <div id="t5" class="pane" hidden></div>
+  <div id="t6" class="pane" hidden></div>
+</section>
+
+</div>
+<div class="tt" id="tt"></div>
+<script>
+"use strict";
+/* =====================================================================
+   DATOS — transcritos 1:1 de wms-scenarios-s5.xlsx (sin modificar el archivo)
+   Hojas usadas: Sites Master · Financials (USD) · Resource Master ·
+                 Implementation Phases · Phase-Resource Allocation
+   (La hoja ENTREGABLES es la definición de requisitos, no se usa como dato)
+   ===================================================================== */
+
+const SEM_MES = 4.345;                    // semanas por mes calendario
+
+// Sites Master + Financials (USD). base = "Costs without Labelers & WiFi" (ya incluye Implementation Costs)
+const SITES = [
+ {id:"Site 01", pais:"México",  cl:2, ben:18511,  base:47464.32,  lp:7144.76,   ml:0,          wf:44451,  wo:43451,  wp:0,          hl:9100,  lin:3,  mont:38},
+ {id:"Site 02", pais:"México",  cl:2, ben:26878,  base:143424.82, lp:81930.07,  ml:142702.70,  wf:287249, wo:220687, wp:110343.50,  hl:15572, lin:6,  mont:90},
+ {id:"Site 03", pais:"México",  cl:2, ben:61087,  base:162848.36, lp:212307.90, ml:259459.46,  wf:378909, wo:157740, wp:112671.43,  hl:15572, lin:6,  mont:90},
+ {id:"Site 04", pais:"México",  cl:2, ben:70898,  base:206112.71, lp:184000.18, ml:220540.54,  wf:411279, wo:368914, wp:230571.25,  hl:17742, lin:5,  mont:80},
+ {id:"Site 05", pais:"México",  cl:3, ben:14809,  base:43142.56,  lp:73600.07,  ml:103783.78,  wf:219880, wo:206497, wp:77436.38,   hl:5239,  lin:2,  mont:42},
+ {id:"Site 06", pais:"México",  cl:1, ben:76636,  base:369764.56, lp:302730.29, ml:376216.22,  wf:523835, wo:297466, wp:220345.19,  hl:36333, lin:9,  mont:213},
+ {id:"Site 07", pais:"México",  cl:2, ben:30543,  base:189431.25, lp:147200.14, ml:181621.62,  wf:277152, wo:123137, wp:94720.77,   hl:14897, lin:4,  mont:75},
+ {id:"Site 08", pais:"Colombia",cl:1, ben:70420,  base:50000,     lp:0,         ml:0,          wf:0,      wo:0,      wp:0,          hl:28576, lin:3,  mont:117},
+ {id:"Site 09", pais:"Colombia",cl:2, ben:15920,  base:34747,     lp:0,         ml:0,          wf:133781, wo:115803, wp:100862,     hl:14097, lin:4,  mont:32},
+ {id:"Site 10", pais:"Colombia",cl:1, ben:90320,  base:106583,    lp:308459.68, ml:0,          wf:487872, wo:364795, wp:154945.83,  hl:13978, lin:10, mont:169},
+ {id:"Site 11", pais:"Colombia",cl:3, ben:24480,  base:40333,     lp:176263,    ml:0,          wf:180753, wo:185549, wp:94573.81,   hl:4684,  lin:4,  mont:42},
+ {id:"Site 12", pais:"Colombia",cl:4, ben:10180,  base:11986,     lp:88131,     ml:0,          wf:116598, wo:73392,  wp:43642.32,   hl:3797,  lin:2,  mont:15},
+ {id:"Site 13", pais:"Colombia",cl:1, ben:109140, base:557721,    lp:1189773,   ml:0,          wf:333663, wo:267903, wp:136549.42,  hl:85322, lin:14, mont:345},
+ {id:"Site 14", pais:"Colombia",cl:1, ben:56820,  base:121140,    lp:925379,    ml:0,          wf:319639, wo:286043, wp:121496.10,  hl:69016, lin:11, mont:166},
+ {id:"Site 15", pais:"Colombia",cl:2, ben:27560,  base:44271,     lp:88131,     ml:0,          wf:139767, wo:134417, wp:79930.64,   hl:9601,  lin:5,  mont:54}
+];
+
+const FASES = ["Site Readiness","Design Adaptation","Functional Review","UAT","Training","DIALT","Go Live","Hypercare"];
+const FCOL  = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
+
+// Implementation Phases — duración en semanas por cluster y madurez
+const DUR = {
+ "1A":[5,2,1,2,3,1,1,4], "1B":[4,1,1,1,2,1,1,4],
+ "2A":[4,1,1,2,2,1,1,4], "2B":[4,1,1,1,2,1,1,4],
+ "3A":[4,1,1,1,2,1,1,4], "3B":[4,1,1,1,2,1,1,4],
+ "4A":[2,0,1,1,1,1,1,3], "4B":[2,0,1,1,1,1,1,3]
+};
+
+// Phase-Resource Allocation — idéntica en clusters 1, 2 y 3. El cluster 4 NO existe en el archivo
+// (anomalía 1): hereda este mismo perfil con las duraciones propias del cluster 4.
+// dup = filas repetidas en Hypercare (3× Trainers, 2× Functional Lead) tratadas como FTE reales.
+const ALLOC_BASE = {
+ "Site Readiness":    {IL:1, SIL:0.5},
+ "Design Adaptation": {SA:1, SIL:0.5, SIS:0.5, AL:0.5, AS:0.5, TL:1, FL:1, TR:1, IL:1, FLV:1},
+ "Functional Review": {SA:0.5, CML:1, SIL:0.5, SIS:0.5, AL:0.5, AS:0.5, TL:0.5, FL:1, TR:1},
+ "UAT":               {SA:0.5, CML:1, SIL:0.5, SIS:0.5, AL:0.5, AS:0.5, TL:0.5, FL:1, TR:1},
+ "Training":          {CML:1, TR:1},
+ "DIALT":             {SA:0.5, CML:1, AL:0.75, AS:0.75, FL:1, TR:1, FLV:1},
+ "Go Live":           {SA:1, CML:1, SIL:1, SIS:1, AL:1, AS:1, FL:1, TR:1, IL:1, FLV:1},
+ "Hypercare":         {SA:0.5, CML:1, SIL:0.5, SIS:0.5, AL:0.5, AS:0.5, FL:2, TR:3, IL:1, FLV:0.5}
+};
+const HC_DEDUP = {FL:1, TR:1};   // valores si los duplicados se tratan como error de captura
+
+// Resource Master — roles consolidados (las variantes Interno/Externo del mismo rol se agrupan)
+// mt: yes = multitarea entre sites · partial = hasta 2 sites por persona · no = dedicado a 1 site
+// u  : unidades base del archivo [{f:1 fijo / 0 flexible, r: costo mensual MXN}]
+// mr : costo mensual de cada persona incremental (siempre flexible/externa)
+const ROLES = [
+ {k:"SA",  n:"Solution Architect",           mt:"yes",     act:1, u:[{f:1,r:36000}],                mr:36000, ie:"Interno",        prog:0},
+ {k:"CML", n:"Change Management Lead",       mt:"no",      act:2, u:[{f:1,r:16000},{f:1,r:16000}],  mr:16000, ie:"Int + Ext",      prog:0},
+ {k:"IL",  n:"Infrastructure Lead",          mt:"no",      act:2, u:[{f:1,r:42000},{f:0,r:43000}],  mr:43000, ie:"Int + Ext",      prog:0},
+ {k:"FL",  n:"Functional Lead",              mt:"no",      act:2, u:[{f:1,r:35000},{f:0,r:35000}],  mr:35000, ie:"Int + Ext",      prog:0},
+ {k:"SIL", n:"SAP Integrations Lead",        mt:"yes",     act:1, u:[{f:1,r:62000}],                mr:62000, ie:"Interno",        prog:0},
+ {k:"SIS", n:"SAP Integrations Specialist",  mt:"yes",     act:1, u:[{f:0,r:55000}],                mr:55000, ie:"Interno",        prog:0},
+ {k:"AL",  n:"Azure Lead",                   mt:"yes",     act:1, u:[{f:1,r:48000}],                mr:48000, ie:"Interno",        prog:0},
+ {k:"AS",  n:"Azure Specialist",             mt:"yes",     act:1, u:[{f:0,r:45000}],                mr:45000, ie:"Interno",        prog:0},
+ {k:"TL",  n:"Testing Lead",                 mt:"partial", act:1, u:[{f:0,r:35000}],                mr:35000, ie:"Interno",        prog:0},
+ {k:"TR",  n:"Trainers",                     mt:"no",      act:1, u:[{f:0,r:28000}],                mr:28000, ie:"Externo",        prog:0},
+ {k:"FLV", n:"Functional Lead Vendor A",     mt:"yes",     act:2, u:[{f:0,r:36000},{f:0,r:36000}],  mr:36000, ie:"Externo",        prog:0},
+ // Roles de programa: no aparecen en Phase-Resource Allocation (anomalía 8) → overhead de todo el programa
+ {k:"WM",  n:"Warehouse Manager Org A",      mt:"yes",     act:1, u:[{f:1,r:35000}],                mr:35000, ie:"Interno",        prog:1},
+ {k:"PMA", n:"Project Manager Country A",    mt:"partial", act:1, u:[{f:1,r:25000}],                mr:25000, ie:"Interno",        prog:1},
+ {k:"PMB", n:"Project Manager Country B",    mt:"partial", act:1, u:[{f:1,r:25000}],                mr:25000, ie:"Interno",        prog:1},
+ {k:"SUP", n:"Support Lead",                 mt:"yes",     act:2, u:[{f:0,r:22000},{f:0,r:22000}],  mr:22000, ie:"Externo",        prog:1}
+];
+const RK = Object.fromEntries(ROLES.map(r=>[r.k,r]));
+const SITE_ROLES = ROLES.filter(r=>!r.prog).map(r=>r.k);
+// "Escenario 1" del archivo = 5 por FILA del Resource Master → los roles con 2 filas quedan en 10
+const ESC1 = {SA:5, CML:10, IL:10, FL:10, SIL:5, SIS:5, AL:5, AS:5, TL:5, TR:5, FLV:5, WM:5, PMA:5, PMB:5, SUP:5};
+
+/* =====================================================================
+   ESTADO
+   ===================================================================== */
+const S = {
+  H: {},                 // plantilla por rol
+  alloc: null,           // matriz fase→rol editable
+  matA: 1, horiz: 34, fx: 18, seq:"auto", bestSeq:"ben", obj:"costo", dupFTE:true, capexOpt:true,
+  matSite: {},           // override de madurez por site
+  capexSel: {},          // {siteId:{lab:'lp'|'ml'|'none', wifi:'wf'|'wo'|'wp'|'none'}}
+  preset: "opt",
+  name: "Óptimo 8 meses",
+  R: null                // último resultado calculado
+};
+
+function cloneAlloc(dup){
+  const a = JSON.parse(JSON.stringify(ALLOC_BASE));
+  if(!dup){ a["Hypercare"].FL = HC_DEDUP.FL; a["Hypercare"].TR = HC_DEDUP.TR; }
+  return a;
+}
+function defaultCapexSel(){
+  const o={};
+  for(const s of SITES){
+    const labs=[["lp",s.lp],["ml",s.ml]].filter(x=>x[1]>0);
+    const wifis=[["wf",s.wf],["wo",s.wo],["wp",s.wp]].filter(x=>x[1]>0);
+    o[s.id]={
+      lab: labs.length? (S.capexOpt? labs.sort((a,b)=>a[1]-b[1])[0][0] : "lp") : "none",
+      wifi:wifis.length?(S.capexOpt? wifis.sort((a,b)=>a[1]-b[1])[0][0] : "wf") : "none"
+    };
+  }
+  return o;
+}
+
+/* =====================================================================
+   MOTOR — duraciones, demanda, scheduler, costos
+   ===================================================================== */
+function maturityOf(site, idxInCluster){
+  if(S.matSite[site.id]) return S.matSite[site.id];
+  return idxInCluster < S.matA ? "A" : "B";
+}
+const SEQS={
+  ben:      ["Mayor beneficio/mes primero", a=>a.sort((x,y)=>y.ben-x.ben)],
+  benAsc:   ["Menor beneficio/mes primero", a=>a.sort((x,y)=>x.ben-y.ben)],
+  cluster:  ["Por cluster (1→4)",           a=>a.sort((x,y)=>x.cl-y.cl || y.ben-x.ben)],
+  clusterD: ["Por cluster (4→1)",           a=>a.sort((x,y)=>y.cl-x.cl || y.ben-x.ben)],
+  short:    ["Sites más cortos primero",    a=>a.sort((x,y)=>durTotal(x)-durTotal(y) || y.ben-x.ben)],
+  long:     ["Sites más largos primero",    a=>a.sort((x,y)=>durTotal(y)-durTotal(x) || y.ben-x.ben)],
+  capex:    ["Menor CAPEX primero",         a=>a.sort((x,y)=>capexOf(x)-capexOf(y))],
+  rr:       ["Alternando clusters",         a=>{ a.sort((x,y)=>y.ben-x.ben);
+              const b={}; for(const s of a){ (b[s.cl]=b[s.cl]||[]).push(s); }
+              const ks=Object.keys(b), out=[]; let i=0;
+              while(out.length<a.length){ const k=ks[i%ks.length]; if(b[k].length) out.push(b[k].shift()); i++; }
+              a.length=0; a.push(...out); return a; }]
+};
+function orderSitesBy(key){ const a=[...SITES]; (SEQS[key]?SEQS[key][1]:SEQS.ben[1])(a); return a; }
+function orderSites(){ return orderSitesBy(S.seq==="auto" ? (S.bestSeq||"ben") : S.seq); }
+function durKey(site,mat){ return String(site.cl)+mat; }
+function durTotal(site){ return DUR[durKey(site,"B")].reduce((a,b)=>a+b,0); }
+
+// asigna madurez respetando el conteo por cluster según el orden elegido
+function assignMaturity(order){
+  const cnt={}, map={};
+  for(const s of order){ cnt[s.cl]=(cnt[s.cl]||0); map[s.id]=maturityOf(s,cnt[s.cl]); cnt[s.cl]++; }
+  return map;
+}
+function eff(role,v){ return RK[role].mt==="no" ? Math.ceil(v) : v; }
+
+// Índices numéricos de rol — el scheduler corre miles de veces, así que usa arreglos tipados
+const NR=SITE_ROLES.length;
+const RIDX=Object.fromEntries(SITE_ROLES.map((k,i)=>[k,i]));
+const MT_NO=Uint8Array.from(SITE_ROLES.map(k=>RK[k].mt==="no"?1:0));
+const MT_PA=Uint8Array.from(SITE_ROLES.map(k=>RK[k].mt==="partial"?1:0));
+
+// Perfil semanal de un site: fases con inicio/fin y demanda por semana y rol
+function siteProfile(site, mat){
+  const d=DUR[durKey(site,mat)], ph=[], dem=[];
+  let t=0;
+  for(let i=0;i<8;i++){
+    const dur=d[i];
+    if(dur>0){
+      ph.push({f:FASES[i], i:i, ini:t, fin:t+dur, dur:dur});
+      const a=S.alloc[FASES[i]];
+      for(let w=0;w<dur;w++){
+        const o={};
+        for(const k in a) if(RIDX[k]!==undefined) o[k]=eff(k,a[k]);
+        dem.push(o);
+      }
+      t+=dur;
+    } else { ph.push({f:FASES[i], i:i, ini:t, fin:t, dur:0}); }
+  }
+  const m=new Float64Array(t*NR);
+  const act=new Set();
+  for(let w=0;w<t;w++) for(const k in dem[w]){ m[w*NR+RIDX[k]]=dem[w][k]; act.add(RIDX[k]); }
+  return {ph, dem, len:t, mat:m, act:Int32Array.from(act)};
+}
+
+const MAXW=140;
+let SPREAD=8;     // ventana de arranques alternativos que se evalúan para nivelar la carga
+
+const _use=new Float64Array(MAXW*NR), _cnt=new Float64Array(MAXW*NR);
+function schedule(H, order, matMap, profiles, target, wantUse){
+  _use.fill(0); _cnt.fill(0);
+  const cap=new Float64Array(NR), inv=new Float64Array(NR);
+  for(let i=0;i<NR;i++){ cap[i]=H[SITE_ROLES[i]]||0; inv[i]=1/(cap[i]||1); }
+  const starts={};
+  let ms=0;
+  const fits=(p,s)=>{
+    const A=p.act, m=p.mat;
+    for(let w=0;w<p.len;w++){
+      const base=(s+w)*NR, mb=w*NR;
+      for(let j=0;j<A.length;j++){
+        const i=A[j], v=m[mb+i]; if(v===0) continue;
+        if(_use[base+i]+v > cap[i]+1e-9) return false;
+        if(MT_PA[i] && _cnt[base+i]+1 > 2*cap[i]) return false;
+        if(MT_NO[i] && _cnt[base+i]+v > cap[i]) return false;
+      }
+    }
+    return true;
+  };
+  // penaliza los picos: cuanto más cargado quede un rol, peor es ese arranque
+  const score=(p,s)=>{
+    const A=p.act, m=p.mat; let sc=0;
+    for(let w=0;w<p.len;w++){
+      const base=(s+w)*NR, mb=w*NR;
+      for(let j=0;j<A.length;j++){
+        const i=A[j], v=m[mb+i]; if(v===0) continue;
+        const u=(_use[base+i]+v)*inv[i]; sc+=u*u;
+      }
+    }
+    return sc;
+  };
+  for(const site of order){
+    const p=profiles[site.id];
+    let s0=0;
+    while(s0<MAXW-p.len && !fits(p,s0)) s0++;
+    let s=s0;
+    // si cabe holgadamente dentro del horizonte, busca el arranque que nivele mejor la carga
+    const lim=target? Math.min(s0+SPREAD, target-p.len) : s0;
+    if(lim>s0){
+      let bsc=score(p,s0);
+      for(let c=s0+1;c<=lim;c++){ if(!fits(p,c)) continue; const sc=score(p,c); if(sc<bsc-1e-9){ bsc=sc; s=c; } }
+    }
+    const A=p.act, m=p.mat;
+    for(let w=0;w<p.len;w++){
+      const base=(s+w)*NR, mb=w*NR;
+      for(let j=0;j<A.length;j++){ const i=A[j], v=m[mb+i]; if(v===0) continue;
+        _use[base+i]+=v; _cnt[base+i]+= (MT_NO[i]? v : 1); }
+    }
+    starts[site.id]=s;
+    ms=Math.max(ms, s+p.len);
+  }
+  if(!wantUse) return {starts, ms};
+  const use={};
+  for(let i=0;i<NR;i++){ const a=new Float64Array(MAXW);
+    for(let w=0;w<MAXW;w++) a[w]=_use[w*NR+i]; use[SITE_ROLES[i]]=a; }
+  return {starts, ms, use};
+}
+
+// Carga total de trabajo por rol (FTE-semana) en todo el programa
+function workload(profiles){
+  const w={};
+  for(const k of SITE_ROLES) w[k]=0;
+  for(const id in profiles) for(const d of profiles[id].dem) for(const k in d) w[k]+=d[k];
+  return w;
+}
+// Cota inferior: ninguna plantilla menor puede terminar en el horizonte
+//   H_r >= max( pico de un solo site , carga total / semanas disponibles )
+function minH(profiles, target){
+  const H={}, w=workload(profiles);
+  for(const k of SITE_ROLES){
+    let pk=0;
+    for(const id in profiles) for(const d of profiles[id].dem) if(d[k]>pk) pk=d[k];
+    H[k]=Math.max(1, Math.ceil(pk-1e-9), Math.ceil(w[k]/target-1e-9));
+  }
+  for(const r of ROLES) if(r.prog) H[r.k]=r.act;
+  return H;
+}
+
+// Busca la plantilla más barata que aún termina dentro del horizonte, para un orden dado
+function optimizeFor(seqKey){
+  const order=orderSitesBy(seqKey), matMap=assignMaturity(order), profiles={};
+  for(const s of order) profiles[s.id]=siteProfile(s, matMap[s.id]);
+  const target=S.horiz;
+  const H=minH(profiles,target), w=workload(profiles);
+  for(let it=0; it<400; it++){
+    const r=schedule(H,order,matMap,profiles,target);
+    if(r.ms<=target) break;
+    // solo se evalúan los roles saturados: los holgados nunca son el cuello de botella
+    const cand=SITE_ROLES.map(k=>({k,u:w[k]/((H[k]||1)*target)})).sort((a,b)=>b.u-a.u)
+                         .filter((x,i)=>i<3||x.u>0.55).map(x=>x.k);
+    let best=null;
+    for(const k of cand){
+      const H2={...H}; H2[k]++;
+      const gain=r.ms-schedule(H2,order,matMap,profiles,target).ms;
+      if(gain>0){ const sc=gain/RK[k].mr; if(!best||sc>best.sc) best={k,sc}; }
+    }
+    if(!best){
+      // ningún incremento individual mejora: sube el rol más saturado (cuello de botella conjunto)
+      let top=null;
+      for(const k of SITE_ROLES){ const u=w[k]/((H[k]||1)*target); if(!top||u>top.u) top={k,u}; }
+      if(!top || top.u<0.30) break;
+      best={k:top.k};
+    }
+    H[best.k]++;
+  }
+  // poda: quita a quien no aporta, empezando por la persona más cara
+  const byCost=[...SITE_ROLES].sort((a,b)=>RK[b].mr-RK[a].mr);
+  let changed=true;
+  while(changed){ changed=false;
+    for(const k of byCost){
+      if(H[k]<=1) continue;
+      const H2={...H}; H2[k]--;
+      if(schedule(H2,order,matMap,profiles,target).ms<=target){ H[k]--; changed=true; }
+    }
+  }
+  return {H, ms:schedule(H,order,matMap,profiles,target).ms};
+}
+
+// Evalúa una combinación (orden de despliegue, nivelación) y devuelve su costo
+function evalCombo(key, sp){
+  const bakS=SPREAD, bakH=S.H, bakB=S.bestSeq;
+  SPREAD=sp;
+  const o=optimizeFor(key);
+  let out=null;
+  if(o.ms<=S.horiz){
+    S.bestSeq=key; S.H=o.H;
+    const r=compute();
+    out={key, sp, H:o.H, total:r.total, opex:r.opex, net:r.total-r.benef, ms:o.ms};
+  }
+  SPREAD=bakS; S.H=bakH; S.bestSeq=bakB;
+  return out;
+}
+// Regla de selección: gana el menor costo total. El CAPEX es igual en todas las
+// combinaciones, así que la tolerancia de empate se mide sobre la parte controlable
+// (el gasto de personal): dentro del 1% del OPEX, desempata quien capture más beneficio.
+function pickBest(list){
+  const ok=list.filter(Boolean); if(!ok.length) return null;
+  if(S.obj==="neto") return ok.sort((a,b)=>a.net-b.net)[0];
+  const mn=Math.min(...ok.map(x=>x.total));
+  const tol=0.01*Math.min(...ok.map(x=>x.opex));
+  return ok.filter(x=>x.total<=mn+tol).sort((a,b)=>a.net-b.net)[0];
+}
+// Con secuencia "Automática" barre órdenes de despliegue y niveles de nivelación
+function optimize(){
+  if(S.seq!=="auto"){ const o=evalCombo(S.seq,SPREAD); return o?o.H:optimizeFor(S.seq).H; }
+  const l1=Object.keys(SEQS).map(k=>evalCombo(k,8));
+  const top=pickBest(l1);
+  if(!top){ S.bestSeq="ben"; return optimizeFor("ben").H; }
+  const l2=[top, ...[0,4,12,16].map(sp=>evalCombo(top.key,sp))];
+  const best=pickBest(l2)||top;
+  S.bestSeq=best.key; SPREAD=best.sp;
+  return best.H;
+}
+
+function capexOf(site){
+  const sel=S.capexSel[site.id]||{lab:"none",wifi:"none"};
+  const lab=sel.lab==="none"?0:site[sel.lab];
+  const wifi=sel.wifi==="none"?0:site[sel.wifi];
+  return site.base+lab+wifi;
+}
+function capexFull(site){ return site.base + site.lp + site.wf; }
+
+function compute(){
+  const order=orderSites(), matMap=assignMaturity(order), profiles={};
+  for(const s of order) profiles[s.id]=siteProfile(s, matMap[s.id]);
+  const sc=schedule(S.H,order,matMap,profiles,S.horiz,true);
+  const feasible = sc.ms<=S.horiz;
+  const progW = sc.ms, progM = Math.max(1,Math.ceil(progW/SEM_MES));
+
+  // detalle por site
+  const plan=[];
+  for(const s of SITES){
+    const p=profiles[s.id], st=sc.starts[s.id];
+    const ph=p.ph.map(x=>({...x, ini:st+x.ini, fin:st+x.fin}));
+    const gl=ph.find(x=>x.f==="Go Live");
+    plan.push({site:s, mat:matMap[s.id], start:st, end:st+p.len, fases:ph, goLive:gl.fin, len:p.len});
+  }
+  plan.sort((a,b)=>a.start-b.start || a.site.id.localeCompare(b.site.id));
+
+  // FTE-semana por site y rol
+  const useSite={}, roleWeeks={};
+  for(const pl of plan){
+    const o={}; const p=profiles[pl.site.id];
+    for(let w=0;w<p.len;w++){ const d=p.dem[w]; for(const k in d){ o[k]=(o[k]||0)+d[k]; roleWeeks[k]=(roleWeeks[k]||0)+d[k]; } }
+    useSite[pl.site.id]=o;
+  }
+
+  // demanda mensual pico por rol → meses facturados de cada persona flexible
+  const need={};
+  for(const k of SITE_ROLES){
+    const arr=[];
+    for(let m=0;m<progM;m++){
+      let pk=0;
+      for(let w=Math.floor(m*SEM_MES); w<Math.min(progW,Math.ceil((m+1)*SEM_MES)); w++) pk=Math.max(pk, sc.use[k][w]);
+      arr.push(Math.ceil(pk-1e-9));
+    }
+    need[k]=arr;
+  }
+
+  // costo de personal
+  const roleCost={}, roleDetail={};
+  for(const r of ROLES){
+    const H=S.H[r.k]||0; let c=0; const units=[];
+    for(let u=1;u<=H;u++){
+      const bu=r.u[u-1];
+      const fixed = bu ? bu.f===1 : false;
+      const rate  = bu ? bu.r : r.mr;
+      let months;
+      if(r.prog) months=progM;
+      else if(fixed) months=progM;
+      else months=(need[r.k]||[]).filter(x=>x>=u).length;
+      c+=rate*months; units.push({u,rate,fixed,months});
+    }
+    roleCost[r.k]=c; roleDetail[r.k]=units;
+  }
+  const opex=Object.values(roleCost).reduce((a,b)=>a+b,0);
+  const opexProg=ROLES.filter(r=>r.prog).reduce((a,r)=>a+roleCost[r.k],0);
+  const opexSite=opex-opexProg;
+
+  // CAPEX y beneficios
+  let capex=0, capexBase=0, benef=0;
+  const siteCost={};
+  const totWeeks=Object.values(useSite).reduce((a,o)=>a+Object.values(o).reduce((x,y)=>x+y,0),0);
+  for(const pl of plan){
+    const s=pl.site;
+    const cx=capexOf(s)*S.fx, cxb=capexFull(s)*S.fx;
+    const mesesVivo=Math.max(0,(S.horiz-pl.goLive)/SEM_MES);
+    const bn=s.ben*mesesVivo*S.fx;
+    capex+=cx; capexBase+=cxb; benef+=bn;
+    // personal asignado por FTE-semana
+    let per=0;
+    for(const k in useSite[s.id]) per += roleCost[k]*(useSite[s.id][k]/(roleWeeks[k]||1));
+    const w=Object.values(useSite[s.id]).reduce((a,b)=>a+b,0);
+    const ov=opexProg*(w/(totWeeks||1));
+    siteCost[s.id]={capex:cx, capexBase:cxb, personal:per, overhead:ov, total:cx+per+ov, benef:bn, mesesVivo, fteSem:w};
+  }
+  return {order,matMap,profiles,sc,feasible,progW,progM,plan,useSite,roleWeeks,need,roleCost,roleDetail,
+          opex,opexProg,opexSite,capex,capexBase,benef,siteCost,
+          fte:Object.values(S.H).reduce((a,b)=>a+b,0),
+          total:opex+capex};
+}
+
+/* =====================================================================
+   PRESETS
+   ===================================================================== */
+function applyPreset(p){
+  S.preset=p;
+  S.alloc=cloneAlloc(S.dupFTE);
+  S.capexSel=defaultCapexSel();
+  if(p==="actual"){ S.H=Object.fromEntries(ROLES.map(r=>[r.k,r.act])); S.name="Escenario Actual"; }
+  else if(p==="esc1"){ S.H={...ESC1}; S.name="Escenario 1 (archivo)"; }
+  else { S.H=optimize(); S.name="Óptimo 8 meses"; }
+  document.getElementById("scenName").value=S.name;
+}
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   FORMATO Y UTILERÍAS
+   ===================================================================== */
+const nf0=new Intl.NumberFormat("es-MX",{maximumFractionDigits:0});
+const nf1=new Intl.NumberFormat("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1});
+const nf2=new Intl.NumberFormat("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
+const M=v=>"$"+nf0.format(Math.round(v));
+const Mm=v=>"$"+nf1.format(v/1e6)+" M";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const el=id=>document.getElementById(id);
+const TT=el("tt");
+function tip(e,html){ TT.innerHTML=html; TT.classList.add("on");
+  const x=Math.min(e.clientX+14, innerWidth-300), y=Math.max(8,e.clientY-12);
+  TT.style.left=x+"px"; TT.style.top=y+"px"; }
+function untip(){ TT.classList.remove("on"); }
+function wk(w){ const m=Math.floor(w/SEM_MES)+1; return "sem "+nf0.format(w)+" · mes "+m; }
+
+/* =====================================================================
+   KPIs
+   ===================================================================== */
+function renderKPIs(R){
+  const meses=R.progW/SEM_MES;
+  const ok=R.feasible;
+  const roi=R.benef-R.total;
+  el("kpis").innerHTML=`
+  <div class="kpi"><div class="lbl">Duración</div>
+    <div class="val ${ok?'ok':'bad'}">${nf1.format(meses)} <small>meses</small></div>
+    <div class="foot">${R.progW} semanas · ${ok?"✓ cumple 8 meses":"✕ excede el horizonte"}</div></div>
+  <div class="kpi"><div class="lbl">Costo total programa</div>
+    <div class="val">${Mm(R.total)}</div>
+    <div class="foot">MXN · personal + CAPEX</div></div>
+  <div class="kpi"><div class="lbl">Personal (OPEX)</div>
+    <div class="val">${Mm(R.opex)}</div>
+    <div class="foot">${R.progM} meses facturados</div></div>
+  <div class="kpi"><div class="lbl">CAPEX sites</div>
+    <div class="val">${Mm(R.capex)}</div>
+    <div class="foot">${R.capexBase>R.capex?("ahorro "+Mm(R.capexBase-R.capex)+" vs opción completa"):"opción completa"}</div></div>
+  <div class="kpi"><div class="lbl">Plantilla</div>
+    <div class="val">${R.fte} <small>FTE</small></div>
+    <div class="foot">${Object.values(S.H).reduce((a,b)=>a+b,0)-ROLES.filter(r=>r.prog).reduce((a,r)=>a+(S.H[r.k]||0),0)} en sites · ${ROLES.filter(r=>r.prog).reduce((a,r)=>a+(S.H[r.k]||0),0)} programa</div></div>
+  <div class="kpi"><div class="lbl">Beneficio capturado</div>
+    <div class="val">${Mm(R.benef)}</div>
+    <div class="foot">a 8 meses, desde cada Go Live</div></div>
+  <div class="kpi"><div class="lbl">Resultado neto</div>
+    <div class="val ${roi>=0?'ok':''}">${Mm(roi)}</div>
+    <div class="foot">beneficio − costo total</div></div>`;
+  el("scenTag").textContent=S.name+" · "+R.fte+" FTE · "+nf1.format(meses)+" meses";
+}
+
+/* =====================================================================
+   GANTT
+   ===================================================================== */
+function legend(){
+  return `<div class="legend">`+FASES.map((f,i)=>
+    `<span class="it"><span class="dot" style="background:var(${FCOL[i]})"></span>${f}</span>`).join("")+
+    `<span class="it"><span style="width:2px;height:12px;background:var(--ink);opacity:.55;display:inline-block"></span>Fin de 8 meses</span></div>`;
+}
+function ganttRows(R, tw){
+  return R.plan.map(pl=>{
+    const bars=pl.fases.filter(f=>f.dur>0).map(f=>{
+      const l=f.ini/tw*100, w=f.dur/tw*100;
+      return `<div class="g-bar" style="left:${l}%;width:${w}%;background:var(${FCOL[f.i]})"
+        onmousemove="tip(event,'<b>${pl.site.id} · ${f.f}</b><br>${wk(f.ini)} → ${wk(f.fin)}<br>${f.dur} sem · madurez ${pl.mat}')" onmouseleave="untip()"></div>`;
+    }).join("");
+    const hz=S.horiz/tw*100;
+    return `<div class="g-row">
+      <div class="g-lab"><b>${pl.site.id}</b> <span class="hint">C${pl.site.cl}·${pl.mat}</span></div>
+      <div class="g-track months" style="--mstep:${SEM_MES/tw*100}%">${bars}
+        <div class="milestone" style="left:${hz}%"></div></div></div>`;
+  }).join("");
+}
+function ganttAxis(tw){
+  let t="";
+  for(let m=1;m<=Math.ceil(tw/SEM_MES);m++){
+    const p=(m-0.5)*SEM_MES/tw*100; if(p>100)break;
+    t+=`<span style="left:${p}%">Mes ${m}</span>`;
+  }
+  return `<div class="g-axis"><div></div><div class="ticks">${t}</div></div>`;
+}
+function trackWeeks(R){ return Math.max(S.horiz+1, R.progW+1); }
+function loadChart(R){
+  const tw=Math.max(S.horiz, R.progW);
+  const cap=SITE_ROLES.reduce((a,k)=>a+(S.H[k]||0),0);
+  let mx=cap;
+  const tot=[];
+  for(let w=0;w<tw;w++){ let s=0; for(const k of SITE_ROLES) s+=R.sc.use[k][w]; tot.push(s); mx=Math.max(mx,s); }
+  const cols=tot.map((v,w)=>{
+    const l=w/tw*100, wd=1/tw*100;
+    return `<div class="col" style="left:${l+wd*0.12}%;width:${wd*0.76}%;height:${v/mx*100}%"
+      onmousemove="tip(event,'<b>Semana ${w}</b><br>${nf1.format(v)} FTE en uso<br>capacidad ${cap} FTE · ${nf0.format(v/cap*100)}%')" onmouseleave="untip()"></div>`;
+  }).join("");
+  const capY=cap/mx*100;
+  return `<h3>Carga de recursos por semana (FTE en sites)</h3>
+   <div class="load">${cols}
+     <div class="cap" style="bottom:${capY}%"></div>
+     <div class="caplbl" style="bottom:${capY}%">capacidad ${cap} FTE</div></div>
+   <div class="hint" style="margin-top:6px">Utilización promedio: <b>${nf0.format(tot.reduce((a,b)=>a+b,0)/(cap*R.progW)*100)}%</b> · pico ${nf1.format(Math.max(...tot))} FTE</div>`;
+}
+
+/* =====================================================================
+   TABLERO 1 — PLAN GENERAL
+   ===================================================================== */
+function T1(R){
+  const tw=trackWeeks(R);
+  const first=R.plan[0], last=[...R.plan].sort((a,b)=>b.end-a.end)[0];
+  const olas=[...R.plan].sort((a,b)=>a.goLive-b.goLive);
+  const enOla0=R.plan.filter(p=>p.start===first.start).length;
+  return `
+  <div class="card pad">
+    <div class="sec-head"><h2>Plan de trabajo general · inicio → fin del programa</h2>
+      <span class="n">${R.plan.length} sites</span>
+      <span class="pill ${R.feasible?'on':''}">${R.feasible?'✓':'✕'} ${nf1.format(R.progW/SEM_MES)} meses</span></div>
+    <div class="grid3" style="margin-bottom:14px">
+      <div><h3>Arranque</h3><div style="font-size:19px;font-weight:600">${enOla0} site${enOla0>1?"s":""} en semana ${first.start}</div>
+        <div class="hint">${R.plan.filter(p=>p.start===first.start).map(p=>p.site.id).join(" · ")}</div></div>
+      <div><h3>Primer Go Live</h3><div style="font-size:19px;font-weight:600">${olas[0].site.id}</div>
+        <div class="hint">${wk(olas[0].goLive)}</div></div>
+      <div><h3>Cierre del programa</h3><div style="font-size:19px;font-weight:600">semana ${last.end}</div>
+        <div class="hint">${last.site.id} termina Hypercare · mes ${Math.ceil(last.end/SEM_MES)}</div></div>
+    </div>
+    ${legend()}
+    <div class="gantt">${ganttRows(R,tw)}${ganttAxis(tw)}</div>
+    <div class="print-hint">Cada barra es una fase. La línea vertical marca el límite de 8 meses (semana ${S.horiz}).</div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="card pad">${loadChart(R)}</div>
+    <div class="card pad">
+      <h3>Go Lives por mes</h3>
+      <table><thead><tr><th>Mes</th><th class="num">Go Lives</th><th>Sites</th></tr></thead><tbody>
+      ${Array.from({length:Math.max(8,R.progM)},(_,i)=>i+1).map(m=>{
+        const ss=R.plan.filter(p=>Math.floor(p.goLive/SEM_MES)+1===m);
+        if(!ss.length) return `<tr><td>Mes ${m}</td><td class="num">—</td><td class="hint">—</td></tr>`;
+        return `<tr><td>Mes ${m}</td><td class="num">${ss.length}</td><td style="text-align:right" class="hint">${ss.map(x=>x.site.id.replace("Site ","S")).join(", ")}</td></tr>`;
+      }).join("")}
+      </tbody><tfoot><tr><td>Total</td><td class="num">${R.plan.length}</td><td></td></tr></tfoot></table>
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+   TABLERO 2 — PLAN POR SITE
+   ===================================================================== */
+function T2(R){
+  const tw=trackWeeks(R);
+  const rows=R.plan.map(pl=>{
+    const c=R.siteCost[pl.site.id];
+    const bars=pl.fases.filter(f=>f.dur>0).map(f=>
+      `<div class="g-bar" style="left:${f.ini/tw*100}%;width:${f.dur/tw*100}%;background:var(${FCOL[f.i]})"
+        onmousemove="tip(event,'<b>${f.f}</b><br>${wk(f.ini)} → ${wk(f.fin)} · ${f.dur} sem')" onmouseleave="untip()"></div>`).join("");
+    const cells=pl.fases.map(f=>`<td class="num">${f.dur? (f.ini+"→"+f.fin) : "—"}</td>`).join("");
+    return `<tr>
+      <td><b>${pl.site.id}</b><div class="hint">${pl.site.pais} · C${pl.site.cl} · madurez
+        <select class="sm" onchange="S.matSite['${pl.site.id}']=this.value; render()" style="padding:1px 4px;font-size:11px">
+        <option value="A" ${pl.mat==="A"?"selected":""}>A</option><option value="B" ${pl.mat==="B"?"selected":""}>B</option></select></div></td>
+      ${cells}
+      <td class="num">${pl.len}</td><td class="num"><b>${pl.goLive}</b></td>
+      <td class="num">${nf1.format(c.mesesVivo)}</td>
+      <td class="num">${nf1.format(c.fteSem)}</td>
+      <td class="num">${M(c.total)}</td>
+      <td style="width:34%"><div class="g-track months" style="--mstep:${SEM_MES/tw*100}%">${bars}
+        <div class="milestone" style="left:${S.horiz/tw*100}%"></div></div></td></tr>`;
+  }).join("");
+  return `<div class="card pad">
+    <div class="sec-head"><h2>Plan de trabajo por site</h2><span class="n">semanas de inicio → fin por fase</span></div>
+    ${legend()}
+    <div class="scroll"><table><thead><tr>
+      <th>Site</th>${FASES.map(f=>`<th class="num">${f.replace("Design Adaptation","Design Adapt.").replace("Functional Review","Func. Review").replace("Site Readiness","Site Readin.")}</th>`).join("")}
+      <th class="num">Dur.</th><th class="num">Go Live</th><th class="num">Meses vivo</th><th class="num">FTE-sem</th><th class="num">Costo</th><th>Línea de tiempo</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="print-hint">"Meses vivo" = meses de operación capturados dentro del horizonte de 8 meses después del Go Live. Costo = personal prorrateado + overhead + CAPEX.</div>
+  </div>`;
+}
+
+/* =====================================================================
+   TABLERO 3 — RECURSOS (EDITABLE)
+   ===================================================================== */
+function T3(R){
+  const LB=minH(R.profiles,S.horiz);
+  const rolesRows=ROLES.map(r=>{
+    const H=S.H[r.k]||0;
+    let pico=0, fteSem=R.roleWeeks[r.k]||0;
+    if(!r.prog) for(let w=0;w<R.progW;w++) pico=Math.max(pico,R.sc.use[r.k][w]);
+    const util=r.prog? 100 : (H? fteSem/(H*R.progW)*100 : 0);
+    const meses=R.roleDetail[r.k].reduce((a,u)=>a+u.months,0);
+    const fx=r.u.filter(u=>u.f===1).length;
+    return `<tr>
+      <td><b>${r.n}</b> ${r.prog?'<span class="tag">programa</span>':''}</td>
+      <td class="hint" style="text-align:left">${r.mt==="yes"?"Multitarea":r.mt==="partial"?"Parcial (2 sites)":"Dedicado 1 site"}</td>
+      <td><span class="tag ${r.ie==="Externo"?"ext":"int"}">${r.ie}</span> <span class="tag ${fx?'fij':'flex'}">${fx?"Fijo":"Flexible"}</span></td>
+      <td class="num">${r.act}</td>
+      <td class="num hint">${r.prog?"—":LB[r.k]}</td>
+      <td class="num"><input type="number" min="0" max="40" value="${H}" style="width:56px"
+          onchange="S.H['${r.k}']=Math.max(0,+this.value||0); S.preset='custom'; S.name='Personalizado'; render()"></td>
+      <td class="num">${r.prog?"—":nf1.format(pico)}</td>
+      <td class="num">${nf0.format(fteSem)}</td>
+      <td class="num bar-cell"><div class="b" style="width:${Math.min(100,util)}%"></div><span>${nf0.format(util)}%</span></td>
+      <td class="num">${meses}</td>
+      <td class="num">${M(R.roleCost[r.k])}</td></tr>`;
+  }).join("");
+
+  const alloc=`<div class="scroll" style="max-height:340px"><table><thead><tr><th>Fase</th>
+    ${SITE_ROLES.map(k=>`<th class="num" title="${RK[k].n}">${k}</th>`).join("")}</tr></thead><tbody>
+    ${FASES.map((f,i)=>`<tr><td><span class="dot" style="background:var(${FCOL[i]})"></span> ${f}</td>
+      ${SITE_ROLES.map(k=>`<td class="num"><input type="number" step="0.25" min="0" max="10" value="${S.alloc[f][k]||0}" style="width:52px"
+        onchange="setAlloc('${f}','${k}',this.value)"></td>`).join("")}</tr>`).join("")}
+    </tbody></table></div>`;
+
+  const bySite=`<div class="scroll" style="max-height:420px"><table><thead><tr><th>Site</th>
+    ${SITE_ROLES.map(k=>`<th class="num" title="${RK[k].n}">${k}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>
+    ${R.plan.map(pl=>{ const o=R.useSite[pl.site.id]; const t=Object.values(o).reduce((a,b)=>a+b,0);
+      return `<tr><td><b>${pl.site.id}</b> <span class="hint">C${pl.site.cl}·${pl.mat}</span></td>
+        ${SITE_ROLES.map(k=>`<td class="num">${o[k]?nf1.format(o[k]):'<span class="hint">·</span>'}</td>`).join("")}
+        <td class="num"><b>${nf1.format(t)}</b></td></tr>`; }).join("")}
+    </tbody><tfoot><tr><td>Programa</td>
+      ${SITE_ROLES.map(k=>`<td class="num">${nf0.format(R.roleWeeks[k]||0)}</td>`).join("")}
+      <td class="num">${nf0.format(Object.values(R.roleWeeks).reduce((a,b)=>a+b,0))}</td></tr></tfoot></table></div>`;
+
+  return `<div class="card pad">
+    <div class="sec-head"><h2>Uso de recursos · general del programa</h2><span class="n">plantilla editable</span></div>
+    <div class="note">Cambia la columna <b>Plantilla</b> y todo el modelo se recalcula: calendario, utilización y costos. El botón <b>⚡ Optimizar</b> busca la plantilla más barata que aún termina en ${S.horiz} semanas.
+    <br><b>Mín. teórico</b> es la cota inferior por conservación de trabajo (carga total del rol ÷ semanas del horizonte): ninguna plantilla por debajo puede terminar a tiempo, aunque el calendario real casi siempre exige un poco más por los traslapes entre fases.</div>
+    <div class="scroll" style="max-height:none"><table><thead><tr>
+      <th>Rol</th><th style="text-align:left">Modo</th><th style="text-align:left">Tipo</th>
+      <th class="num">Actual<br>(archivo)</th><th class="num">Mín.<br>teórico</th><th class="num">Plantilla</th><th class="num">Pico</th>
+      <th class="num">FTE-sem</th><th class="num">Utilización</th><th class="num">Meses fact.</th><th class="num">Costo MXN</th>
+    </tr></thead><tbody>${rolesRows}</tbody>
+    <tfoot><tr><td>Total</td><td></td><td></td>
+      <td class="num">${ROLES.reduce((a,r)=>a+r.act,0)}</td>
+      <td class="num">${ROLES.reduce((a,r)=>a+(r.prog?r.act:LB[r.k]),0)}</td>
+      <td class="num">${R.fte}</td><td></td>
+      <td class="num">${nf0.format(Object.values(R.roleWeeks).reduce((a,b)=>a+b,0))}</td><td></td><td></td>
+      <td class="num">${M(R.opex)}</td></tr></tfoot></table></div>
+  </div>
+
+  <div class="card pad" style="margin-top:16px">
+    <div class="sec-head"><h2>Uso de recursos por site</h2><span class="n">FTE-semana</span></div>
+    ${bySite}
+  </div>
+
+  <div class="card pad" style="margin-top:16px">
+    <div class="sec-head"><h2>Matriz de consumo por fase y rol</h2><span class="n">editable · FTE por site activo</span></div>
+    <div class="note warn">Esta matriz viene de <b>Phase-Resource Allocation</b>. El cluster 4 no existe en el archivo, así que <b>Site 12</b> usa este mismo perfil con las duraciones del cluster 4.</div>
+    ${alloc}
+  </div>`;
+}
+function setAlloc(f,k,v){
+  v=Math.max(0,+v||0);
+  if(v===0) delete S.alloc[f][k]; else S.alloc[f][k]=v;
+  S.preset="custom"; S.name="Personalizado"; render();
+}
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   TABLERO 4 — COSTOS
+   ===================================================================== */
+function hbar(v,mx,color){ return `<div class="b" style="width:${mx? Math.min(100,v/mx*100):0}%;background:var(${color||'--accent'})"></div>`; }
+
+// Mes en el que el beneficio acumulado desde cada Go Live iguala el costo total del programa
+function payback(R){
+  const gl={}; for(const p of R.plan) gl[p.site.id]=p.goLive/SEM_MES;
+  for(let m=1;m<=120;m++){
+    let acc=0;
+    for(const p of R.plan) acc+=p.site.ben*Math.max(0,m-gl[p.site.id])*S.fx;
+    if(acc>=R.total) return "mes "+m;
+  }
+  return "más de 10 años";
+}
+
+function T4(R){
+  const sitesSorted=[...SITES].sort((a,b)=>R.siteCost[b.id].total-R.siteCost[a.id].total);
+  const mxSite=Math.max(...sitesSorted.map(s=>R.siteCost[s.id].total));
+  const siteRows=sitesSorted.map(s=>{
+    const c=R.siteCost[s.id], sel=S.capexSel[s.id];
+    const labOpts=[["none","sin costo",0],["lp","Label Printers",s.lp],["ml","Manual Labeling",s.ml]]
+      .filter(o=>o[0]==="none"||o[2]>0)
+      .map(o=>`<option value="${o[0]}" ${sel.lab===o[0]?"selected":""}>${o[1]}${o[2]?" · "+M(o[2]*S.fx):""}</option>`).join("");
+    const wifiOpts=[["none","sin costo",0],["wf","WiFi Full",s.wf],["wo","WiFi Full Optimized",s.wo],["wp","WiFi Prioritized",s.wp]]
+      .filter(o=>o[0]==="none"||o[2]>0)
+      .map(o=>`<option value="${o[0]}" ${sel.wifi===o[0]?"selected":""}>${o[1]}${o[2]?" · "+M(o[2]*S.fx):""}</option>`).join("");
+    return `<tr>
+      <td><b>${s.id}</b><div class="hint">${s.pais} · cluster ${s.cl}</div></td>
+      <td class="num">${M(c.personal)}</td>
+      <td class="num">${M(c.overhead)}</td>
+      <td class="num">${M(c.capex)}</td>
+      <td style="text-align:left"><select style="font-size:11.5px;padding:2px 5px" onchange="S.capexSel['${s.id}'].lab=this.value;S.preset='custom';S.name='Personalizado';render()">${labOpts}</select></td>
+      <td style="text-align:left"><select style="font-size:11.5px;padding:2px 5px" onchange="S.capexSel['${s.id}'].wifi=this.value;S.preset='custom';S.name='Personalizado';render()">${wifiOpts}</select></td>
+      <td class="num bar-cell">${hbar(c.total,mxSite)}<span><b>${M(c.total)}</b></span></td>
+      <td class="num">${M(c.benef)}</td>
+      <td class="num ${c.benef-c.total>=0?'ok':''}">${M(c.benef-c.total)}</td></tr>`;
+  }).join("");
+
+  // por tipo de recurso
+  const rc=[...ROLES].sort((a,b)=>R.roleCost[b.k]-R.roleCost[a.k]);
+  const mxR=Math.max(...rc.map(r=>R.roleCost[r.k]));
+  const roleRows=rc.map(r=>`<tr>
+      <td><b>${r.n}</b> ${r.prog?'<span class="tag">programa</span>':''}</td>
+      <td class="num">${S.H[r.k]||0}</td>
+      <td class="num">${R.roleDetail[r.k].reduce((a,u)=>a+u.months,0)}</td>
+      <td class="num">${M(r.u[0]?r.u[0].r:r.mr)}</td>
+      <td class="num bar-cell">${hbar(R.roleCost[r.k],mxR)}<span>${M(R.roleCost[r.k])}</span></td>
+      <td class="num">${nf1.format(R.roleCost[r.k]/R.opex*100)}%</td></tr>`).join("");
+
+  const grp=(fn)=>{ const o={}; for(const r of ROLES){ const g=fn(r); o[g]=(o[g]||0)+R.roleCost[r.k]; } return o; };
+  const gIE=grp(r=>r.ie), gFF=grp(r=>r.u.some(u=>u.f===1)?"Costo fijo":"Costo flexible"), gMT=grp(r=>r.prog?"Programa":(r.mt==="no"?"Dedicado a site":"Compartido"));
+  const gtab=(t,o)=>`<div><h3>${t}</h3><table>${Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>
+     `<tr><td>${k}</td><td class="num bar-cell">${hbar(v,Math.max(...Object.values(o)))}<span>${M(v)}</span></td><td class="num hint">${nf0.format(v/R.opex*100)}%</td></tr>`).join("")}</table></div>`;
+
+  const cx=SITES.reduce((a,s)=>a+capexFull(s),0)*S.fx;
+  return `<div class="card pad">
+    <div class="sec-head"><h2>Resumen de costos del programa</h2><span class="n">${S.name}</span>
+      <span class="pill">TC ${nf2.format(S.fx)} MXN/USD</span></div>
+    <table style="max-width:700px"><tbody>
+      <tr><td>Personal asignado a sites</td><td class="num">${M(R.opexSite)}</td><td class="num hint">${nf0.format(R.opexSite/R.total*100)}%</td></tr>
+      <tr><td>Overhead de programa (PM, Warehouse Mgr, Support)</td><td class="num">${M(R.opexProg)}</td><td class="num hint">${nf0.format(R.opexProg/R.total*100)}%</td></tr>
+      <tr><td>CAPEX de implementación (15 sites)</td><td class="num">${M(R.capex)}</td><td class="num hint">${nf0.format(R.capex/R.total*100)}%</td></tr>
+      <tr style="background:var(--surface-2)"><td><b>Costo total del programa</b></td>
+          <td class="num" style="border-top:2px solid var(--axis)"><b>${M(R.total)}</b></td><td></td></tr>
+      <tr><td class="hint" style="padding-top:16px">CAPEX si se tomara siempre la opción completa de etiquetado y WiFi</td>
+          <td class="num hint" style="padding-top:16px">${M(cx)}</td>
+          <td class="num ok" style="padding-top:16px">ahorro ${M(cx-R.capex)}</td></tr>
+      <tr><td>Beneficio capturado dentro de los 8 meses</td><td class="num ok">${M(R.benef)}</td>
+          <td class="num hint">${nf0.format(R.benef/R.total*100)}% del costo</td></tr>
+      <tr><td><b>Resultado neto a 8 meses</b></td>
+          <td class="num ${R.benef-R.total>=0?'ok':'bad'}"><b>${M(R.benef-R.total)}</b></td>
+          <td class="num hint">recuperación de la inversión: ${payback(R)}</td></tr>
+    </tbody></table>
+  </div>
+
+  <div class="card pad" style="margin-top:16px">
+    <div class="sec-head"><h2>Costo por site</h2><span class="n">MXN</span></div>
+    <div class="scroll" style="max-height:none"><table><thead><tr>
+      <th>Site</th><th class="num">Personal</th><th class="num">Overhead</th><th class="num">CAPEX</th>
+      <th style="text-align:left">Opción etiquetado</th><th style="text-align:left">Opción WiFi</th>
+      <th class="num">Total</th><th class="num">Beneficio 8m</th><th class="num">Neto</th></tr></thead>
+      <tbody>${siteRows}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">${M(R.opexSite)}</td><td class="num">${M(R.opexProg)}</td>
+        <td class="num">${M(R.capex)}</td><td></td><td></td><td class="num">${M(R.total)}</td>
+        <td class="num">${M(R.benef)}</td><td class="num">${M(R.benef-R.total)}</td></tr></tfoot></table></div>
+    <div class="print-hint">Los selectores de etiquetado y WiFi cambian el CAPEX del site en tiempo real. Los ceros del archivo se tratan como "opción no disponible", no como gratis.</div>
+  </div>
+
+  <div class="card pad" style="margin-top:16px">
+    <div class="sec-head"><h2>Costo por tipo de recurso</h2><span class="n">personal · MXN</span></div>
+    <div class="scroll" style="max-height:none"><table><thead><tr>
+      <th>Rol</th><th class="num">Personas</th><th class="num">Persona-mes</th><th class="num">Costo mensual</th>
+      <th class="num">Costo total</th><th class="num">% OPEX</th></tr></thead>
+      <tbody>${roleRows}</tbody>
+      <tfoot><tr><td>Total</td><td class="num">${R.fte}</td>
+        <td class="num">${Object.values(R.roleDetail).reduce((a,d)=>a+d.reduce((x,u)=>x+u.months,0),0)}</td>
+        <td></td><td class="num">${M(R.opex)}</td><td class="num">100%</td></tr></tfoot></table></div>
+    <div class="grid3" style="margin-top:18px">${gtab("Interno vs externo",gIE)}${gtab("Fijo vs flexible",gFF)}${gtab("Dedicación",gMT)}</div>
+  </div>`;
+}
+
+/* =====================================================================
+   TABLERO 5 — COMPARAR ESCENARIOS
+   ===================================================================== */
+function runWith(H){ const bak=S.H; S.H=H; const r=compute(); S.H=bak; return r; }
+function T5(R){
+  const bakA=JSON.parse(JSON.stringify(S.alloc)), bakB=S.bestSeq;
+  const rows=[];
+  const push=(n,H,tagCur)=>{ const r=runWith(H); rows.push({n,H,r,cur:tagCur}); };
+  push("Escenario Actual (archivo)",Object.fromEntries(ROLES.map(r=>[r.k,r.act])));
+  push("Escenario 1 (archivo · 5 por fila)",{...ESC1});
+  const hOpt=optimize(); S.bestSeq=bakB;   // optimize() no debe alterar el plan en pantalla
+  push("Óptimo "+nf1.format(S.horiz/SEM_MES)+" meses",hOpt);
+  push(S.name,{...S.H},true);
+  const saved=loadSaved();
+  for(const sv of saved) rows.push({n:"💾 "+sv.name, H:sv.H, r:runWith(sv.H), saved:true});
+  S.alloc=bakA; S.bestSeq=bakB;
+
+  const best=Math.min(...rows.filter(x=>x.r.feasible).map(x=>x.r.total));
+  const body=rows.map(x=>{
+    const r=x.r, ok=r.feasible;
+    return `<tr ${x.cur?'style="background:var(--surface-2)"':''}>
+      <td><b>${esc(x.n)}</b>${x.cur?' <span class="tag int">en pantalla</span>':''}</td>
+      <td class="num">${Object.values(x.H).reduce((a,b)=>a+b,0)}</td>
+      <td class="num ${ok?'ok':'bad'}">${nf1.format(r.progW/SEM_MES)}</td>
+      <td class="num">${ok?'<span class="ok">✓ cumple</span>':'<span class="bad">✕ no cumple</span>'}</td>
+      <td class="num">${M(r.opex)}</td><td class="num">${M(r.capex)}</td>
+      <td class="num ${r.total===best?'ok':''}"><b>${M(r.total)}</b></td>
+      <td class="num">${M(r.benef)}</td>
+      <td class="num ${r.benef-r.total>=0?'ok':''}">${M(r.benef-r.total)}</td>
+      <td>${x.saved?`<button class="sm" onclick='loadScen(${JSON.stringify(x.H)})'>Cargar</button>`:
+                    `<button class="sm" onclick='loadScen(${JSON.stringify(x.H)})'>Usar</button>`}</td></tr>`;
+  }).join("");
+  return `<div class="card pad">
+    <div class="sec-head"><h2>Comparación de escenarios</h2><span class="n">mismos parámetros de calendario y CAPEX</span></div>
+    <div class="scroll" style="max-height:none"><table><thead><tr>
+      <th>Escenario</th><th class="num">FTE</th><th class="num">Meses</th><th class="num">8 meses</th>
+      <th class="num">Personal</th><th class="num">CAPEX</th><th class="num">Costo total</th>
+      <th class="num">Beneficio</th><th class="num">Neto</th><th></th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="note">Todos los escenarios se evalúan con la misma matriz de consumo, secuencia y tipo de cambio que tienes seleccionados arriba, para que la comparación sea limpia.</div>
+  </div>`;
+}
+function loadScen(H){ S.H={...H}; S.preset="custom"; S.name="Escenario cargado"; el("scenName").value=S.name; render(); window.scrollTo(0,0); }
+
+/* =====================================================================
+   TABLERO 6 — DATOS Y ANOMALÍAS
+   ===================================================================== */
+const ANOM=[
+ [1,"crit","Cluster 4 sin perfil de recursos","Phase-Resource Allocation solo tiene clusters 1, 2 y 3. Site 12 es cluster 4.","Site 12 usa el perfil del cluster 3 con las duraciones propias del cluster 4. Editable en la matriz del tablero 3."],
+ [2,"warn","Filas repetidas en Hypercare","Trainers aparece 3 veces y Functional Lead 2 veces por cluster.","Tratadas como FTE reales (3 trainers, 2 functional leads) por decisión de negocio. El switch del panel superior permite tratarlas como duplicado de captura."],
+ [3,"warn","Site 02 y Site 03 idénticos","Las 20 columnas de Sites Master coinciden exactamente, pero sus financieros difieren (beneficio 26,878 vs 61,087 USD).","Se mantienen como dos sites distintos. Marcado para revisión con el dueño del dato."],
+ [4,"warn","Site 08 con costos forzados a cero","Las fórmulas son =9600*0, =27945*0 y =34200*0: los valores reales existen pero se anulan.","Se respeta el 0 del archivo. CAPEX de Site 08 = 50,000 USD (solo implementación)."],
+ [5,"good","Design Adaptation de duración 0 en cluster 4","Duración 0 semanas en madurez A y B.","Se omite la fase en el calendario. No es error."],
+ [6,"warn","Ocupación mayor a 100%","Sites 07 (1.05), 08 (1.04), 13 (1.08) y 15 (1.05) en Occupation LV.","Marcado como atípico. No entra al modelo de programación."],
+ [7,"warn","Ceros ambiguos en columnas de opción","Manual Labeling = 0 en todo Colombia; WiFi Prioritized = 0 en Site 01; Aisles Identification y WIFI State = 0 en varios sites de México.","En las columnas de opción de costo el 0 se lee como 'opción no disponible', no como gratis. Así no se elige una opción falsa de costo cero."],
+ [8,"warn","Cuatro roles sin ninguna asignación","Warehouse Manager Org A, PM Country A, PM Country B y Support Lead no aparecen en ninguna fase.","Modelados como overhead de programa: se pagan los meses completos del programa."],
+ [9,"good","Roles duplicados interno / externo","Change Management Lead, Infrastructure Lead y Functional Lead tienen dos filas cada uno.","Consolidados en un pool por rol. Se costea primero la persona interna y las incrementales entran como externas flexibles."],
+ [10,"warn","Monedas mezcladas","Resource Master en MXN, Financials en USD.","Todo se reporta en MXN con tipo de cambio editable (supuesto, no dato del archivo)."],
+ [11,"good","Filas y textos basura","Filas vacías R18–R19 en Financials y R20–R21 en Resource Master; textos sueltos 'Go Live' y 'Post' en Resource Master.","Ignorados."],
+ [12,"warn","Sin regla de asignación de madurez A/B","El archivo define duraciones A y B pero no dice qué site usa cada una.","Por defecto el primer site de cada cluster va en madurez A (curva de aprendizaje) y el resto en B. Editable por site en el tablero 2 y con el parámetro global."]
+];
+function T6(R){
+  const cl={crit:"crit",warn:"warn",good:"good"};
+  const an=ANOM.map(a=>`<tr>
+    <td class="num">${a[0]}</td>
+    <td><b>${a[2]}</b><div class="hint" style="white-space:normal">${a[3]}</div></td>
+    <td style="text-align:left;white-space:normal;max-width:420px">${a[4]}</td>
+    <td><span class="pill">${a[1]==="crit"?"⛔ crítica":a[1]==="warn"?"⚠ revisar":"✓ resuelta"}</span></td></tr>`).join("");
+
+  const sm=SITES.map(s=>`<tr><td><b>${s.id}</b></td><td style="text-align:left">${s.pais}</td><td class="num">${s.cl}</td>
+    <td class="num">${nf0.format(s.hl)}</td><td class="num">${s.lin}</td><td class="num">${s.mont}</td>
+    <td class="num">${M(s.ben*S.fx)}</td><td class="num">${M(s.base*S.fx)}</td>
+    <td class="num">${s.lp?M(s.lp*S.fx):'<span class="hint">n/d</span>'}</td>
+    <td class="num">${s.ml?M(s.ml*S.fx):'<span class="hint">n/d</span>'}</td>
+    <td class="num">${s.wf?M(s.wf*S.fx):'<span class="hint">n/d</span>'}</td>
+    <td class="num">${s.wo?M(s.wo*S.fx):'<span class="hint">n/d</span>'}</td>
+    <td class="num">${s.wp?M(s.wp*S.fx):'<span class="hint">n/d</span>'}</td></tr>`).join("");
+
+  const dur=Object.entries(DUR).map(([k,v])=>`<tr><td>Cluster ${k[0]} · madurez ${k[1]}</td>
+    ${v.map(x=>`<td class="num">${x||'<span class="hint">0</span>'}</td>`).join("")}<td class="num"><b>${v.reduce((a,b)=>a+b,0)}</b></td></tr>`).join("");
+
+  return `<div class="card pad">
+    <div class="sec-head"><h2>Anomalías detectadas y tratamiento aplicado</h2><span class="n">${ANOM.length} hallazgos</span></div>
+    <div class="note crit">Ninguna de estas correcciones toca el archivo original. El Excel se leyó en modo lectura; todo el tratamiento vive en este simulador.</div>
+    <div class="scroll" style="max-height:none"><table><thead><tr><th class="num">#</th><th>Hallazgo</th><th style="text-align:left">Tratamiento</th><th>Estado</th></tr></thead><tbody>${an}</tbody></table></div>
+  </div>
+
+  <div class="card pad" style="margin-top:16px">
+    <div class="sec-head"><h2>Sites y financieros</h2><span class="n">convertido a MXN · TC ${nf2.format(S.fx)}</span></div>
+    <div class="scroll"><table><thead><tr><th>Site</th><th style="text-align:left">País</th><th class="num">Cluster</th>
+      <th class="num">Área m²</th><th class="num">Líneas</th><th class="num">Montacargas</th>
+      <th class="num">Beneficio/mes</th><th class="num">Base impl.</th>
+      <th class="num">Label Printers</th><th class="num">Manual Labeling</th>
+      <th class="num">WiFi Full</th><th class="num">WiFi Optimized</th><th class="num">WiFi Prioritized</th></tr></thead>
+      <tbody>${sm}</tbody></table></div>
+    <div class="print-hint">"Base impl." = columna <i>Costs without Labelers &amp; WiFi</i>, que ya incluye Implementation Costs, dispositivos, estructura de montacargas, señalización y etiquetas.</div>
+  </div>
+
+  <div class="card pad" style="margin-top:16px">
+    <div class="sec-head"><h2>Duraciones por cluster y madurez</h2><span class="n">semanas</span></div>
+    <table><thead><tr><th>Perfil</th>${FASES.map(f=>`<th class="num">${f}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>${dur}</tbody></table>
+  </div>`;
+}
+
+/* =====================================================================
+   GUARDAR / CARGAR ESCENARIOS
+   ===================================================================== */
+const LSK="wsm_escenarios_v1";
+function loadSaved(){ try{ return JSON.parse(localStorage.getItem(LSK)||"[]"); }catch(e){ return []; } }
+function saveSaved(a){ localStorage.setItem(LSK,JSON.stringify(a)); }
+function snapshot(){
+  return {name:el("scenName").value.trim()||S.name, ts:new Date().toISOString().slice(0,16).replace("T"," "),
+    H:{...S.H}, alloc:JSON.parse(JSON.stringify(S.alloc)), matA:S.matA, horiz:S.horiz, fx:S.fx,
+    seq:S.seq, bestSeq:S.bestSeq, dupFTE:S.dupFTE, capexOpt:S.capexOpt, matSite:{...S.matSite}, capexSel:JSON.parse(JSON.stringify(S.capexSel)),
+    total:S.R?Math.round(S.R.total):0, meses:S.R?+(S.R.progW/SEM_MES).toFixed(1):0, fte:S.R?S.R.fte:0};
+}
+function restore(o){
+  S.H={...o.H}; S.alloc=o.alloc?JSON.parse(JSON.stringify(o.alloc)):cloneAlloc(S.dupFTE);
+  S.matA=o.matA??1; S.horiz=o.horiz??34; S.fx=o.fx??18; S.seq=o.seq??"auto"; S.bestSeq=o.bestSeq??"ben";
+  S.dupFTE=o.dupFTE!==false; S.capexOpt=o.capexOpt!==false;
+  S.matSite=o.matSite?{...o.matSite}:{}; if(o.capexSel) S.capexSel=JSON.parse(JSON.stringify(o.capexSel));
+  S.preset="custom"; S.name=o.name||"Escenario cargado";
+  el("horiz").value=S.horiz; el("fx").value=S.fx; el("matA").value=S.matA; el("seq").value=S.seq;
+  el("dupFTE").checked=S.dupFTE; el("capexOpt").checked=S.capexOpt; el("scenName").value=S.name;
+  render();
+}
+function renderSaved(){
+  const a=loadSaved();
+  el("savedBox").innerHTML = a.length? `<h3>Escenarios guardados (${a.length})</h3><div class="saved">`+
+    a.map((s,i)=>`<div class="row"><div><b>${esc(s.name)}</b>
+      <span class="meta"> · ${s.ts} · ${s.fte} FTE · ${nf1.format(s.meses)} meses · ${M(s.total)}</span></div>
+      <div style="display:flex;gap:6px">
+        <button class="sm" onclick="restore(loadSaved()[${i}])">Cargar</button>
+        <button class="sm" onclick="delScen(${i})">Eliminar</button></div></div>`).join("")+"</div>"
+    : `<div class="hint">Todavía no hay escenarios guardados. Se guardan en este equipo (almacenamiento local del navegador), no se suben a ningún servicio.</div>`;
+}
+function delScen(i){ if(!confirm("¿Eliminar este escenario guardado?")) return; const a=loadSaved(); a.splice(i,1); saveSaved(a); renderSaved(); render(); }
+
+/* =====================================================================
+   RENDER + EVENTOS
+   ===================================================================== */
+let TAB="t1";
+function render(){
+  S.R=compute();
+  renderKPIs(S.R);
+  const map={t1:T1,t2:T2,t3:T3,t4:T4,t5:T5,t6:T6};
+  for(const t in map){ const n=el(t); if(t===TAB){ n.hidden=false; n.innerHTML=map[t](S.R);} else n.hidden=true; }
+  renderSaved();
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+  TAB=b.dataset.t;
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x===b));
+  render();
+});
+el("preset").onchange=e=>{ applyPreset(e.target.value); render(); };
+el("horiz").onchange=e=>{ S.horiz=Math.max(10,+e.target.value||34); render(); };
+el("fx").onchange=e=>{ S.fx=Math.max(1,+e.target.value||18); render(); };
+el("matA").onchange=e=>{ S.matA=Math.max(0,+e.target.value||0); S.matSite={}; render(); };
+el("seq").onchange=e=>{ S.seq=e.target.value; render(); };
+el("obj").onchange=e=>{ S.obj=e.target.value; if(S.preset==="opt"){ S.H=optimize(); } render(); };
+el("dupFTE").onchange=e=>{ S.dupFTE=e.target.checked; S.alloc=cloneAlloc(S.dupFTE); render(); };
+el("capexOpt").onchange=e=>{ S.capexOpt=e.target.checked; S.capexSel=defaultCapexSel(); render(); };
+el("btnOpt").onclick=()=>{ S.H=optimize(); S.preset="opt"; S.name="Óptimo "+nf1.format(S.horiz/SEM_MES)+" meses"; el("scenName").value=S.name; el("preset").value="opt"; render(); };
+el("btnRecalc").onclick=()=>render();
+el("btnReset").onclick=()=>{ S.matSite={}; S.matA=1; S.horiz=34; S.fx=18; S.seq="auto"; S.dupFTE=true; S.capexOpt=true;
+  el("horiz").value=34; el("fx").value=18; el("matA").value=1; el("seq").value="auto"; el("dupFTE").checked=true; el("capexOpt").checked=true;
+  el("preset").value="opt"; applyPreset("opt"); render(); };
+el("btnSave").onclick=()=>{ const a=loadSaved(); a.unshift(snapshot()); saveSaved(a.slice(0,30)); renderSaved();
+  el("btnSave").textContent="✓ Guardado"; setTimeout(()=>el("btnSave").textContent="💾 Guardar escenario",1400); };
+el("btnExport").onclick=()=>{ const blob=new Blob([JSON.stringify({escenarioActual:snapshot(),guardados:loadSaved()},null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="escenarios-wms-"+(el("scenName").value.trim()||"escenario").replace(/\s+/g,"-").toLowerCase()+".json"; a.click(); };
+el("btnImport").onclick=()=>el("fileImp").click();
+el("fileImp").onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ const o=JSON.parse(r.result);
+      if(o.guardados) saveSaved(o.guardados);
+      if(o.escenarioActual) restore(o.escenarioActual); else if(o.H) restore(o);
+      renderSaved();
+    }catch(err){ alert("No se pudo leer el archivo: "+err.message); } };
+  r.readAsText(f); e.target.value=""; };
+el("btnTheme").onclick=()=>{ const cur=document.documentElement.getAttribute("data-theme");
+  const dark=cur? cur==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.setAttribute("data-theme", dark?"light":"dark"); };
+
+/* arranque */
+S.alloc=cloneAlloc(true);
+S.capexSel=defaultCapexSel();
+applyPreset("opt");
+render();
+</script>
+
+</body>
+</html>

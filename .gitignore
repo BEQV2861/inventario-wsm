@@ -22,6 +22,5 @@ $RECYCLE.BIN/
 *.xls
 *.csv
 
-# El simulador lleva embebidos los datos financieros de los 15 sites.
-simulador-wsm.html
+# Escenarios exportados desde el simulador: se quedan en local.
 escenarios-wms-*.json
